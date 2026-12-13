@@ -1,0 +1,5 @@
+2026-10-04T10:00:00Z INFO deployment completed version=2026.10.04
+2026-10-04T10:01:30Z INFO request route=/orders duration_ms=210
+2026-10-04T10:07:12Z WARN connection pool exhausted waiting=37
+2026-10-04T10:07:40Z ERROR database unavailable reason=too many connections
+2026-10-04T10:08:02Z ERROR request failed route=/orders reason=database unavailable
