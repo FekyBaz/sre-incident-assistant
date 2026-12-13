@@ -1,0 +1,39 @@
+{
+  "id": "config-regression",
+  "title": "Service failure after configuration change",
+  "base_commit_message": "app: start the service from the config file",
+  "regressed_commit_message": "config: shorten the database retry delay",
+  "expected_signal_kind": "config_file_changed",
+  "before_files": {
+    "app.py": "before.py"
+  },
+  "after_files": {
+    "app.py": "after.py",
+    "config.yaml": "config.after.yaml"
+  },
+  "required_signals": [
+    {
+      "name": "startup failure",
+      "fields": [
+        "evidence",
+        "root_cause"
+      ],
+      "any_of": [
+        "startup failed",
+        "startup failure"
+      ]
+    },
+    {
+      "name": "a configuration file changed",
+      "fields": [
+        "root_cause",
+        "evidence"
+      ],
+      "any_of": [
+        "config_file_changed",
+        "configuration file changed"
+      ]
+    }
+  ],
+  "expected_root_cause": "An invalid configuration value introduced during the deployment stopped the service from starting."
+}
