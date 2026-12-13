@@ -17,8 +17,7 @@ import sys
 
 from app.models.investigation import InvestigationRequest
 from app.services.card import render_incident_card
-from app.services.correlation import correlate
-from app.services.deterministic import DeterministicInvestigator
+from app.services.deterministic_run import run_deterministic
 from app.services.narrator import NarrationRejected, narrate
 from app.services.report import render_incident_report
 from app.tools.changes import ChangesError, LocalGitProvider, commits_from_github
@@ -139,8 +138,9 @@ def main(argv: list[str] | None = None) -> int:
         log_content=content,
     )
 
-    correlation = correlate(content, commits)
-    result = DeterministicInvestigator().investigate(request, commits, correlation=correlation)
+    run = run_deterministic(request, commits)
+    correlation = run.correlation
+    result = run.result
 
     narration = None
     if args.narrate:
