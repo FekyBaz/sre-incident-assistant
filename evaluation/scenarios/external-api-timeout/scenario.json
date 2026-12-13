@@ -1,0 +1,32 @@
+{
+  "id": "external-api-timeout",
+  "title": "External payment API timeout",
+  "base_commit_message": "checkout: call the payment provider with a timeout",
+  "regressed_commit_message": "checkout: retry the payment call until it succeeds",
+  "expected_signal_kind": "unbounded_retry",
+  "required_signals": [
+    {
+      "name": "upstream timeout",
+      "fields": [
+        "evidence",
+        "root_cause"
+      ],
+      "any_of": [
+        "upstream payment provider timeout",
+        "provider timeout"
+      ]
+    },
+    {
+      "name": "an unbounded retry was added",
+      "fields": [
+        "root_cause",
+        "evidence"
+      ],
+      "any_of": [
+        "unbounded_retry",
+        "unbounded retry"
+      ]
+    }
+  ],
+  "expected_root_cause": "An unbounded retry without a sleep around the payment provider call holds request threads until the provider answers."
+}

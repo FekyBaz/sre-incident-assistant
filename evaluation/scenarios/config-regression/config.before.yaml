@@ -1,0 +1,6 @@
+database:
+  host: db.internal
+  pool_size: 20
+  retry_delay_seconds: 2
+feature_flags:
+  payments: true
