@@ -1,0 +1,14 @@
+{
+  "id": "memory-leak",
+  "title": "Worker memory exhaustion",
+  "base_commit_message": "profile: read the profile on every request",
+  "regressed_commit_message": "profile: cache the response to save a query",
+  "expected_signal_kind": "unbounded_growth",
+  "required_signals": [
+    {"name": "memory growth", "fields": ["evidence", "root_cause"], "any_of": ["memory growth", "rss_mb"]},
+    {"name": "out of memory", "fields": ["evidence", "root_cause"], "any_of": ["out of memory"]},
+    {"name": "worker restart", "fields": ["evidence", "root_cause"], "any_of": ["worker restart"]},
+    {"name": "a collection that only grows", "fields": ["root_cause", "evidence"], "any_of": ["only grows", "unbounded_growth"]}
+  ],
+  "expected_root_cause": "Application memory leak caused by a cache that is written on every request and never evicted."
+}
