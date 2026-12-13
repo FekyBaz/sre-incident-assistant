@@ -40,6 +40,24 @@ class Remediation(BaseModel):
     human_review_required: bool = True
 
 
+class TimelineEvent(BaseModel):
+    at: str | None = None
+    kind: Literal["deploy", "change", "onset", "signature", "error"] = "error"
+    description: str
+    evidence_ref: str = ""
+
+
+class SuspectChange(BaseModel):
+    sha: str
+    message: str
+    committed_at: str | None = None
+    minutes_before_onset: float | None = None
+    files: list[str] = Field(default_factory=list)
+    score: float = Field(ge=0.0, le=1.0, default=0.0)
+    reasons: list[str] = Field(default_factory=list)
+    signals: list[str] = Field(default_factory=list)
+
+
 class InvestigationResult(BaseModel):
     incident: IncidentRequest
     summary: str
@@ -49,3 +67,9 @@ class InvestigationResult(BaseModel):
     evidence: list[Evidence] = Field(default_factory=list)
     remediation: Remediation
     limitations: list[str] = Field(default_factory=list)
+    # Deterministic correlation output. Empty on the plain LLM path.
+    mode: Literal["llm", "deterministic", "narrated"] = "llm"
+    onset: str | None = None
+    onset_basis: str | None = None
+    timeline: list[TimelineEvent] = Field(default_factory=list)
+    suspects: list[SuspectChange] = Field(default_factory=list)

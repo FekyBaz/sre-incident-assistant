@@ -2,9 +2,19 @@ from fastapi import APIRouter, Body, HTTPException
 
 from app.models.evidence import LogAnalysisResponse
 from app.models.incident import HealthResponse
-from app.models.investigation import InvestigationRequest, InvestigationResponse
+from app.models.investigation import (
+    CorrelationResponse,
+    Finding,
+    InvestigationRequest,
+    InvestigationResponse,
+)
+from app.services.card import render_incident_card
+from app.services.correlation import correlate
+from app.services.deterministic import DeterministicInvestigator
 from app.services.investigation import InvestigationError, InvestigationService
+from app.services.llm import LLMError
 from app.services.report import render_incident_report
+from app.tools.changes import ChangesError, commits_from_github
 from app.tools.github_client import GitHubClientError, get_github_client
 from app.tools.log_analyzer import LogAnalyzer
 
@@ -82,6 +92,14 @@ def commit_diff(owner: str, repo: str, commit_sha: str):
 def investigate(request: InvestigationRequest) -> InvestigationResponse:
     try:
         result = InvestigationService().investigate(request)
+    except LLMError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                f"Model path unavailable ({exc}). POST /api/v1/correlations runs the "
+                "deterministic investigation with no model."
+            ),
+        ) from exc
     except InvestigationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -96,6 +114,36 @@ def investigate(request: InvestigationRequest) -> InvestigationResponse:
 def investigation_report(request: InvestigationRequest):
     try:
         result = InvestigationService().investigate(request)
+    except LLMError as exc:
+        raise HTTPException(status_code=503, detail=f"Model path unavailable ({exc}).") from exc
     except InvestigationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {'format': 'markdown', 'report': render_incident_report(result)}
+
+
+@router.post(
+    "/api/v1/correlations",
+    response_model=CorrelationResponse,
+    tags=["investigation"],
+)
+def correlate_incident(request: InvestigationRequest) -> CorrelationResponse:
+    """Deterministic investigation: no model, no API key, no network required."""
+    commits = []
+    if request.github_repository:
+        try:
+            commits = commits_from_github(
+                get_github_client(),
+                request.github_repository,
+                limit=request.max_commits,
+            )
+        except (GitHubClientError, ChangesError):
+            commits = []
+    correlation = correlate(request.log_content, commits)
+    result = DeterministicInvestigator().investigate(request, commits, correlation=correlation)
+    return CorrelationResponse(
+        card=render_incident_card(result, correlation),
+        result=result,
+        findings=[
+            Finding(id=finding_id, text=text) for finding_id, text in correlation.findings()
+        ],
+    )

@@ -168,9 +168,9 @@ class GitHubClient:
             normalized_files.append(normalized)
             patch = file.get("patch")
             if patch:
-                patches.append(f"--- {file.get('filename')} ---\\n{patch}")
+                patches.append(f"--- {file.get('filename')} ---\n{patch}")
 
-        patch_text = "\\n".join(patches)
+        patch_text = "\n".join(patches)
         return GitHubCommitDiff(
             sha=commit_sha,
             message=message,
