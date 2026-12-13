@@ -10,6 +10,20 @@ The benchmark contains five intentionally bounded SRE failure scenarios.
 - **Structured-output validity:** whether the investigation result passes Pydantic validation.
 - **Failure transparency:** whether missing or contradictory evidence is surfaced as a limitation.
 
+## Running it
+
+```bash
+python -m evaluation.run_benchmark
+```
+
+One scenario ships with a reproducible fixture, `n-plus-one-query`, built from
+`demo/n_plus_one_regression`: it runs offline in about a second, prints a
+pass/fail line per check with the field each check read, and exits non-zero
+when a required signal is missing. `tests/test_benchmark.py` runs the same
+checks in CI, so the signals cannot regress unnoticed. The other four
+scenarios in `benchmark.json` have no fixture yet, and the runner reports them
+as not run rather than counting them as passes.
+
 ## Procedure
 
 1. Run each scenario with its incident context and supplied evidence.
