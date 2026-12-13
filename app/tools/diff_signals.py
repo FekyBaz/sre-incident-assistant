@@ -185,8 +185,13 @@ def _detect(file: str, added: list[_Added], removed: list[str]) -> list[DiffSign
                 loop_indent = -1
 
     added_only = [item for item in added if item.added]
-    if any(_WHILE_TRUE.match(item.text) for item in added_only) and not any(
-        "sleep" in item.text for item in added_only
+    # A comment that mentions a sleep is not a sleep: only real code lines count,
+    # otherwise a note like "# no sleep needed here" silently disables the check.
+    added_code = [
+        item for item in added_only if not item.text.lstrip().startswith("#")
+    ]
+    if any(_WHILE_TRUE.match(item.text) for item in added_code) and not any(
+        "sleep" in item.text for item in added_code
     ):
         signals.append(
             DiffSignal(
@@ -194,7 +199,7 @@ def _detect(file: str, added: list[_Added], removed: list[str]) -> list[DiffSign
                 file=file,
                 line=None,
                 detail="an unbounded retry loop was added with no sleep between attempts",
-                snippet=next(i.text.strip() for i in added_only if _WHILE_TRUE.match(i.text))[:200],
+                snippet=next(i.text.strip() for i in added_code if _WHILE_TRUE.match(i.text))[:200],
             )
         )
 
