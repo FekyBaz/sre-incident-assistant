@@ -167,3 +167,20 @@ def test_dict_rebuilt_inside_a_function_is_not_flagged():
 def test_instance_cache_with_a_removal_is_not_flagged():
     kinds = [signal.kind for signal in analyze_patch(INSTANCE_CACHE_WITH_BOUND_PATCH)]
     assert "unbounded_growth" not in kinds
+
+
+COMMENTED_SLEEP_PATCH = """--- app.py ---
+@@ -1,3 +1,9 @@
+ def charge(cart):
++    # retry with no sleep, the provider usually answers on the second try
++    while True:
++        try:
++            return attempt(cart)
++        except TimeoutError:
++            continue
+"""
+
+
+def test_a_comment_mentioning_sleep_does_not_disable_the_retry_check():
+    kinds = [signal.kind for signal in analyze_patch(COMMENTED_SLEEP_PATCH)]
+    assert "unbounded_retry" in kinds
