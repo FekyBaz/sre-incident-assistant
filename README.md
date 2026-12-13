@@ -49,9 +49,74 @@ The assistant is designed as an investigation aid rather than an autonomous prod
 
 ---
 
+## 🕒 The 03:00 mode: correlation with no model in the loop
+
+An incident assistant that needs an API key, a quota and a working provider is
+not much use at the moment it matters. The tool now runs a **deterministic**
+investigation first, and treats the model as an optional narrator on top of it.
+
+```bash
+python -m app.cli --log /var/log/api.log --git-path /srv/app
+```
+
+No API key, no GitHub token, no network. It answers four questions:
+
+1. **When did it start?** The first error minute, with the quiet baseline it was
+   measured against.
+2. **What changed just before that?** Recent commits scored on timing, on files
+   the failing log names, and on the shape of the code they add.
+3. **What is new?** Log lines are collapsed into patterns; patterns that appear
+   only after onset are reported, the rest are counted and dropped.
+4. **What do I do in the next five minutes?** A remediation matched to the code
+   shape that was actually found, not a generic checklist.
+
+```text
+INCIDENT CARD  |  HIGH  |  API latency regression after deployment
+==============================================================================
+VERDICT
+  Onset at 2026-10-04 10:05:00Z (first error minute). The change most
+  consistent with the evidence is ea105e0 "orders: load items per order",
+  committed 6 min before onset and touching app.py. In that diff:
+  db_call_in_loop at app.py:12 - an I/O call sits inside the loop opened at
+  line 11: one round trip per iteration. The pattern that appears with the
+  incident is `<ts> WARN database query count elevated route=/orders
+  queries=<n>` (1 occurrence, first at 2026-10-04 10:05:47Z).
+
+CONFIDENCE  85%  |  deterministic, no model used  |  12 evidence items
+
+ONSET  2026-10-04 10:05Z
+CHANGE BEFORE ONSET
+  ea105e0  orders: load items per order  (6 min before onset)
+  files: app.py
+  * db_call_in_loop at app.py:12 - an I/O call sits inside the loop opened at
+    line 11: one round trip per iteration
+NOISE
+  50,800 lines -> 3 distinct patterns; 2 of them first appear at onset
+```
+
+On a 50,800-line log the pattern pass takes about half a second and reduces the
+file to three distinct shapes, which is the difference between a responder
+reading the card and closing the tab.
+
+Reproduce the whole thing with the bundled scenario, offline:
+
+```bash
+python demo/run_n_plus_one.py
+```
+
+`--narrate` adds a model explanation, but only over findings the tool computed.
+A narration that cites a finding that does not exist, or writes a number that is
+not in the findings, is rejected rather than shown.
+
+Design notes, including what this deliberately does not do:
+[docs/DETERMINISTIC_CORRELATION.md](docs/DETERMINISTIC_CORRELATION.md).
+
+---
+
 ## ✨ Features
 
 - 📝 Incident title, description, error message, and severity input
+- 🕒 Deterministic correlation: onset detection, change ranking, log pattern reduction, no model required
 - 📄 Application log upload and analysis
 - 🔎 Extraction of relevant errors, warnings, and timestamps
 - 🐙 GitHub repository integration

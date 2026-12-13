@@ -36,6 +36,29 @@ def render_incident_report(result: InvestigationResult) -> str:
     else:
         lines.extend(['No additional hypotheses were generated.', ''])
 
+    if result.timeline:
+        lines.extend(['## Timeline', ''])
+        for event in result.timeline:
+            lines.append(f'- `{event.at or "unknown"}` **{event.kind}** {event.description}')
+        lines.append('')
+
+    if result.suspects:
+        lines.extend(['## Suspect Changes', ''])
+        for suspect in result.suspects:
+            delta = (
+                f'{suspect.minutes_before_onset:.0f} min before onset'
+                if suspect.minutes_before_onset is not None
+                else 'timing unknown'
+            )
+            lines.extend([
+                f'### {suspect.sha[:12]} - {suspect.message}',
+                f'- Score: {suspect.score:.2f} ({delta})',
+                f'- Files: {", ".join(suspect.files[:10]) or "not available"}',
+            ])
+            lines.extend(f'- {reason}' for reason in suspect.reasons)
+            lines.extend(f'- Signal: {signal}' for signal in suspect.signals)
+            lines.append('')
+
     lines.extend(['## Evidence', ''])
     for item in result.evidence:
         lines.extend([

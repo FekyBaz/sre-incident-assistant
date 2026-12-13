@@ -15,3 +15,14 @@ class InvestigationResponse(BaseModel):
     result: InvestigationResult
     evidence_count: int
     evidence_sources: list[str]
+
+
+class Finding(BaseModel):
+    id: str
+    text: str
+
+
+class CorrelationResponse(BaseModel):
+    card: str
+    result: InvestigationResult
+    findings: list[Finding] = Field(default_factory=list)
