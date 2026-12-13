@@ -100,3 +100,70 @@ def test_summary_is_empty_when_nothing_is_found():
     assert summarize(analyze_patch("--- a.py ---\n@@ -1 +1 @@\n-x = 1\n+x = 2\n")) == (
         "no known regression shape detected in the changed code"
     )
+
+
+GROWING_CACHE_PATCH = """--- app.py ---
+@@ -1,3 +1,8 @@
++CACHE = {}
++
++
+ def handle(user_id, payload):
++    CACHE[user_id] = payload
+     return payload
+"""
+
+EVICTING_CACHE_PATCH = """--- app.py ---
+@@ -1,3 +1,10 @@
++CACHE = {}
++
++
+ def handle(user_id, payload):
++    if len(CACHE) > 1000:
++        CACHE.pop(next(iter(CACHE)))
++    CACHE[user_id] = payload
+     return payload
+"""
+
+LOCAL_DICT_PATCH = """--- app.py ---
+@@ -1,3 +1,7 @@
+ def handle(user_id, payload):
++    seen = {}
++    seen[user_id] = payload
+     return payload
+"""
+
+INSTANCE_CACHE_WITH_BOUND_PATCH = """--- app.py ---
+@@ -1,3 +1,9 @@
+ class Handler:
+     def __init__(self):
++        self.cache = {}
++
++    def handle(self, user_id, payload):
++        self.cache[user_id] = payload
++        del self.cache[user_id]
+         return payload
+"""
+
+
+def test_growing_module_cache_is_detected():
+    signals = analyze_patch(GROWING_CACHE_PATCH)
+    growth = [signal for signal in signals if signal.kind == "unbounded_growth"]
+    assert len(growth) == 1
+    assert growth[0].file == "app.py"
+    assert growth[0].line == 5
+    assert "created at line 1" in growth[0].detail
+
+
+def test_cache_with_an_eviction_is_not_flagged():
+    kinds = [signal.kind for signal in analyze_patch(EVICTING_CACHE_PATCH)]
+    assert "unbounded_growth" not in kinds
+
+
+def test_dict_rebuilt_inside_a_function_is_not_flagged():
+    kinds = [signal.kind for signal in analyze_patch(LOCAL_DICT_PATCH)]
+    assert "unbounded_growth" not in kinds
+
+
+def test_instance_cache_with_a_removal_is_not_flagged():
+    kinds = [signal.kind for signal in analyze_patch(INSTANCE_CACHE_WITH_BOUND_PATCH)]
+    assert "unbounded_growth" not in kinds
