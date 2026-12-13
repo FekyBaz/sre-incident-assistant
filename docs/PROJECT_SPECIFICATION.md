@@ -18,6 +18,15 @@ Instead of manually inspecting thousands of log lines, recent Git commits, code 
 
 > The system assists SREs and software engineers; it does not replace human review.
 
+> **Implementation status, 13 December 2026.** The shipped system is
+> deterministic first: it correlates the log with recent changes and reports the
+> result with no model, and the LLM is an optional narrator over findings it is
+> not allowed to invent. This document describes the original LLM-first design
+> and has not been rewritten to match. For what the code actually does, read
+> [DETERMINISTIC_CORRELATION.md](DETERMINISTIC_CORRELATION.md) and the README
+> section "The 03:00 mode"; the sections below still describe the intended
+> product and the parts of it that are not built yet.
+
 ### 2. Problem Statement
 
 During a production incident, engineers often need to correlate information across application logs, deployments, Git history, code changes, configuration, and documentation. This investigation can be slow and fragmented.
