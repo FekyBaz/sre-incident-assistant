@@ -1,0 +1,13 @@
+{
+  "id": "db-connection-exhaustion",
+  "title": "Database connection pool exhaustion",
+  "base_commit_message": "db: size the pool for the replica count",
+  "regressed_commit_message": "db: raise the pool size to fix slow queries",
+  "expected_signal_kind": "resource_limit_change",
+  "required_signals": [
+    {"name": "pool exhausted", "fields": ["evidence", "root_cause"], "any_of": ["connection pool exhausted", "pool exhausted"]},
+    {"name": "too many connections", "fields": ["evidence", "root_cause"], "any_of": ["too many connections"]},
+    {"name": "a resource limit changed", "fields": ["root_cause", "evidence"], "any_of": ["resource_limit_change", "resource limit changed"]}
+  ],
+  "expected_root_cause": "The pool size was raised past what the database allows, so the replicas exhausted its connection budget."
+}
