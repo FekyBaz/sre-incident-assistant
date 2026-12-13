@@ -178,7 +178,10 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-Create a `.env` file based on `.env.example` and provide the required API credentials.
+Nothing is required for the deterministic path: `python -m app.cli --log <file> --git-path <checkout>`
+runs with no API key, no GitHub token and no network. Create a `.env` from `.env.example` only for the
+parts that call out: `LLM_API_KEY` for `--narrate` or the LLM investigation endpoint, `GITHUB_TOKEN`
+for the GitHub evidence tools.
 
 ---
 
