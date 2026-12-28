@@ -34,12 +34,29 @@ _CONFIG_PATH = re.compile(
     re.IGNORECASE,
 )
 
+_GROWTH_CONTAINER = re.compile(
+    r"^(?P<indent>\s*)(?P<name>(?:self\.)?[A-Za-z_]\w*)\s*(?::[^=]+)?=\s*"
+    r"(?:\{\}|\[\]|dict\(\)|list\(\)|set\(\)|defaultdict\([^)]*\))\s*$"
+)
+_GROWTH_WRITE = re.compile(
+    r"^\s*(?P<name>(?:self\.)?[A-Za-z_]\w*)\s*"
+    r"(?:\[[^\]]*\]\s*=|\\.append\(|\\.add\(|\\.setdefault\(|\\.update\()"
+)
+# Anything that bounds or evicts: an explicit size, an LRU wrapper, a removal, or
+# a length guard. One of these in the change is enough to stop the detector.
+_GROWTH_BOUND = re.compile(
+    r"(maxsize\s*=|lru_cache|maxlen\s*=|\\.pop\(|\\.popitem\(|\\.popleft\(|\\.clear\(|"
+    r"\\.discard\(|\\.remove\(|\bdel\s+|if\s+len\(|MAX_|_MAX\b|capacity)",
+    re.IGNORECASE,
+)
+
 WEIGHTS = {
     "db_call_in_loop": 0.35,
     "unbounded_retry": 0.25,
     "timeout_weakened": 0.30,
     "resource_limit_change": 0.20,
     "config_file_changed": 0.15,
+    "unbounded_growth": 0.25,
     "debug_flag_added": 0.15,
 }
 
@@ -168,8 +185,13 @@ def _detect(file: str, added: list[_Added], removed: list[str]) -> list[DiffSign
                 loop_indent = -1
 
     added_only = [item for item in added if item.added]
-    if any(_WHILE_TRUE.match(item.text) for item in added_only) and not any(
-        "sleep" in item.text for item in added_only
+    # A comment that mentions a sleep is not a sleep: only real code lines count,
+    # otherwise a note like "# no sleep needed here" silently disables the check.
+    added_code = [
+        item for item in added_only if not item.text.lstrip().startswith("#")
+    ]
+    if any(_WHILE_TRUE.match(item.text) for item in added_code) and not any(
+        "sleep" in item.text for item in added_code
     ):
         signals.append(
             DiffSignal(
@@ -177,7 +199,7 @@ def _detect(file: str, added: list[_Added], removed: list[str]) -> list[DiffSign
                 file=file,
                 line=None,
                 detail="an unbounded retry loop was added with no sleep between attempts",
-                snippet=next(i.text.strip() for i in added_only if _WHILE_TRUE.match(i.text))[:200],
+                snippet=next(i.text.strip() for i in added_code if _WHILE_TRUE.match(i.text))[:200],
             )
         )
 
@@ -215,6 +237,40 @@ def _detect(file: str, added: list[_Added], removed: list[str]) -> list[DiffSign
                     file=file,
                     line=item.line,
                     detail="a pool, worker or resource limit changed",
+                    snippet=item.text.strip()[:200],
+                )
+            )
+            break
+
+    # A collection that only ever grows. Only instance-level (`self.x`) and
+    # module-level containers persist between calls, so a dict rebuilt inside a
+    # function is not this shape and is not reported.
+    containers = {}
+    for item in added_only:
+        match = _GROWTH_CONTAINER.match(item.text)
+        if not match:
+            continue
+        if match.group("indent") and not match.group("name").startswith("self."):
+            continue
+        containers[match.group("name").split(".")[-1]] = item
+    if containers and not any(_GROWTH_BOUND.search(item.text) for item in added_only):
+        for item in added_only:
+            write = _GROWTH_WRITE.match(item.text)
+            if not write:
+                continue
+            container = containers.get(write.group("name").split(".")[-1])
+            if container is None:
+                continue
+            signals.append(
+                DiffSignal(
+                    kind="unbounded_growth",
+                    file=file,
+                    line=item.line,
+                    detail=(
+                        "a collection that only grows was added: created at line "
+                        f"{container.line} and written at line {item.line}, with nothing "
+                        "that evicts, removes or bounds it"
+                    ),
                     snippet=item.text.strip()[:200],
                 )
             )

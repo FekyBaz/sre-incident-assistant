@@ -55,6 +55,12 @@ REMEDIATION_BY_SIGNAL: dict[str, tuple[str, str]] = {
         "Configuration changes take effect without a code deploy and are frequently the "
         "only thing that differs between working and failing.",
     ),
+    "unbounded_growth": (
+        "Give the collection a bound: an LRU or size limit, or an eviction on insert, and "
+        "confirm the process memory flattens under the same load before rolling forward.",
+        "A cache that only ever grows turns steady traffic into steadily rising memory, and "
+        "the restart is what finally makes it visible.",
+    ),
     "debug_flag_added": (
         "Check whether the new debug or feature flag enables an expensive code path, and "
         "turn it off to confirm.",
