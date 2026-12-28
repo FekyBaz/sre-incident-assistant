@@ -1,0 +1,8 @@
+2026-10-04T10:00:00Z INFO deployment completed version=2026.10.04
+2026-10-04T10:01:12Z INFO request route=/profile duration_ms=190
+2026-10-04T10:12:40Z INFO request route=/profile duration_ms=196
+2026-10-04T10:20:00Z WARN worker memory growth rss_mb=780 limit_mb=1024
+2026-10-04T10:28:15Z WARN worker memory growth rss_mb=930 limit_mb=1024
+2026-10-04T10:34:11Z WARN worker memory growth rss_mb=1010 limit_mb=1024
+2026-10-04T10:35:02Z ERROR worker restart reason=out of memory
+2026-10-04T10:35:30Z INFO request route=/health duration_ms=4
